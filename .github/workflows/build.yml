@@ -1879,6 +1879,11 @@ jobs:
           enable ZRAM_WRITEBACK
           # 3) SUSFS debug log off
           disable KSU_SUSFS_ENABLE_LOG
+          # OPT4: add missing no-op SUSFS_LOGI_RL/SUSFS_LOGE_RL for CONFIG_KSU_SUSFS_ENABLE_LOG=n (upstream #else branch omits them)
+          if [ -f common/fs/susfs.c ] && ! grep -qE '^#define SUSFS_LOGI_RL\(fmt, \.\.\.\)$' common/fs/susfs.c; then
+            awk '{ print; if ($0 ~ /^#define SUSFS_LOGE\(fmt, \.\.\.\)[[:space:]]*$/) { print "#define SUSFS_LOGI_RL(fmt, ...)"; print "#define SUSFS_LOGE_RL(fmt, ...)" } }' common/fs/susfs.c > common/fs/susfs.c.opt4tmp
+            mv common/fs/susfs.c.opt4tmp common/fs/susfs.c
+          fi
           # 4) boot params: kyber IO scheduler + RCU callback offload (8 cores)
           if grep -q '^CONFIG_CMDLINE="' "$CFG"; then sed -i -E 's/^(CONFIG_CMDLINE=".*)"$/\1 elevator=kyber rcu_nocbs=0-7"/' "$CFG"; fi
           echo "OPT4 applied: HZ=$(grep '^CONFIG_HZ=' "$CFG" | head -1) KSM=$(grep -c '^CONFIG_KSM=y' "$CFG") NTSYNC=$(grep -c '^CONFIG_NTSYNC=y' "$CFG")"
