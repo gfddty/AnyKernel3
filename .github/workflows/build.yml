@@ -1851,7 +1851,7 @@ jobs:
             DIAGALLLOG) SYMS="UBSAN UBSAN_TRAP UBSAN_SANITIZE_ALL UBSAN_BOUNDS UBSAN_ARRAY_BOUNDS UBSAN_LOCAL_BOUNDS KASAN KASAN_HW_TAGS DEBUG_LIST SCHED_DEBUG SCHEDSTATS SCHED_INFO INIT_ON_ALLOC_DEFAULT_ON INIT_STACK_ALL_ZERO KFENCE SHADOW_CALL_STACK PAGE_OWNER DEBUG_MEMORY_INIT BUG_ON_DATA_CORRUPTION RCU_TRACE IRQ_TIME_ACCOUNTING WQ_WATCHDOG SLUB_DEBUG DEBUG_KINFO DYNAMIC_DEBUG_CORE DEBUG_BUGVERBOSE DEBUG_MISC CPU_FREQ_STAT CPU_FREQ_TIMES TASK_IO_ACCOUNTING BLK_CGROUP_IOCOST SECURITY_SELINUX_AVC_STATS" ;;
             DIAGLOGONLY) SYMS="" ;;
             PERF) SYMS="" ;;
-            *) echo "unknown opt_group: $OPT_GROUP"; exit 1 ;;
+            *) echo "unknown opt_group: ${OPT_GROUP:-}"; exit 1 ;;
           esac
           for s in $SYMS; do
             if grep -qE "^CONFIG_${s}=" "$DEFCONFIG"; then
@@ -1860,11 +1860,11 @@ jobs:
               echo "# CONFIG_${s} is not set" >> "$DEFCONFIG"
             fi
           done
-          if [ "$OPT_GROUP" = "A4" ] || [ "$OPT_GROUP" = "ALL" ] || [ "$OPT_GROUP" = "B2" ] || [ "$OPT_GROUP" = "DIAGALL" ]; then
+          if [ "${OPT_GROUP:-}" = "A4" ] || [ "${OPT_GROUP:-}" = "ALL" ] || [ "${OPT_GROUP:-}" = "B2" ] || [ "${OPT_GROUP:-}" = "DIAGALL" ]; then
             sed -i -E 's/^# CONFIG_INIT_STACK_NONE is not set$/CONFIG_INIT_STACK_NONE=y/' "$DEFCONFIG"
             grep -q '^CONFIG_INIT_STACK_NONE=y$' "$DEFCONFIG" || echo 'CONFIG_INIT_STACK_NONE=y' >> "$DEFCONFIG"
           fi
-          echo "OPT2 group $OPT_GROUP applied: $(grep -cE '^# CONFIG_.* is not set' "$DEFCONFIG") not-set lines"
+          echo "OPT2 group ${OPT_GROUP:-} applied: $(grep -cE '^# CONFIG_.* is not set' "$DEFCONFIG") not-set lines"
 
       - name: 应用 OPT4 兼容与优化配置（5.10）
         if: ${{ inputs.kernel_version == '5.10' }}
@@ -1887,9 +1887,10 @@ jobs:
           enable ZRAM_DEF_COMP_LZ4; disable ZRAM_DEF_COMP_LZ4KD; if grep -q '^CONFIG_ZRAM_DEF_COMP=' "$CFG"; then sed -i 's/^CONFIG_ZRAM_DEF_COMP=.*/CONFIG_ZRAM_DEF_COMP="lz4"/' "$CFG"; else echo 'CONFIG_ZRAM_DEF_COMP="lz4"' >> "$CFG"; fi
           enable ZRAM_WRITEBACK
           # 3) SUSFS debug log off
-          if [ "$OPT_GROUP" != "DIAGALLLOG" ] && [ "$OPT_GROUP" != "DIAGLOGONLY" ]; then
-          disable KSU_SUSFS_ENABLE_LOG
-          fi
+          case "${OPT_GROUP:-}" in
+            DIAGALLLOG|DIAGLOGONLY) : ;; # keep SUSFS log on for diagnostics
+            *) disable KSU_SUSFS_ENABLE_LOG ;;
+          esac
           # OPT4: add missing no-op SUSFS_LOGI_RL/SUSFS_LOGE_RL for CONFIG_KSU_SUSFS_ENABLE_LOG=n (upstream #else branch omits them)
           if [ -f common/fs/susfs.c ] && ! grep -qE '^#define SUSFS_LOGI_RL\(fmt, \.\.\.\)$' common/fs/susfs.c; then
             awk '{ print; if ($0 ~ /^#define SUSFS_LOGE\(fmt, \.\.\.\)[[:space:]]*$/) { print "#define SUSFS_LOGI_RL(fmt, ...)"; print "#define SUSFS_LOGE_RL(fmt, ...)" } }' common/fs/susfs.c > common/fs/susfs.c.opt4tmp
