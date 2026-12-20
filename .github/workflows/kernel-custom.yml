@@ -406,6 +406,11 @@ on:
         required: false
         type: boolean
         default: false
+      diag_log:
+        description: "注入 bootlog_raw 诊断日志（重启后从 TWRP 读 logfs 尾部）"
+        required: false
+        type: boolean
+        default: false
       opt_group:
         description: "OPT2 调试配置分组（A1/A2/A3/A4/A5/A6/A7，留空=不关任何调试项）"
         required: false
@@ -594,6 +599,7 @@ jobs:
       use_nomount: ${{ inputs.use_nomount || false }}
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
       supp_op: ${{ inputs.supp_op || false }}
+      diag_log: ${{ inputs.diag_log || false }}
       opt_group: ${{ inputs.opt_group || '' }}
       enable_susfs: ${{ inputs.ksu_mode != '禁用SUSFS' && inputs.ksu_mode != '禁用KSU' }}
       ksu_mode: ${{ inputs.ksu_mode }}
