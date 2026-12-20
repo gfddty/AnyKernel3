@@ -406,6 +406,11 @@ on:
         required: false
         type: boolean
         default: false
+      opt_group:
+        description: "OPT2 调试配置分组（A1/A2/A3/A4/A5/A6/A7，留空=不关任何调试项）"
+        required: false
+        type: string
+        default: ""
 
 jobs:
   resolve-version:
@@ -589,6 +594,7 @@ jobs:
       use_nomount: ${{ inputs.use_nomount || false }}
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
       supp_op: ${{ inputs.supp_op || false }}
+      opt_group: ${{ inputs.opt_group || '' }}
       enable_susfs: ${{ inputs.ksu_mode != '禁用SUSFS' && inputs.ksu_mode != '禁用KSU' }}
       ksu_mode: ${{ inputs.ksu_mode }}
       droidspaces: ${{ startsWith(inputs.droidspaces, '678') && '678' || startsWith(inputs.droidspaces, '123') && '123' || startsWith(inputs.droidspaces, '345') && '345' || 'off' }}
