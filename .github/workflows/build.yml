@@ -2118,10 +2118,13 @@ jobs:
                 # 强制关闭符号裁剪：fragment 只保留新增行，删除行不会进 fragment，
                 # 所以这里显式追加（Kconfig: UNUSED_KSYMS_WHITELIST depends on TRIM_UNUSED_KSYMS，
                 # 关掉裁剪后白名单会自动失效，无需再单独处理白名单）
-                if ! grep -qE '^# CONFIG_TRIM_UNUSED_KSYMS is not set$' "$FRAG"; then
-                  echo "# CONFIG_TRIM_UNUSED_KSYMS is not set" >> "$FRAG"
-                fi
+                # kleaf 的 defconfig_fragment 用 "CONFIG_X=n" 形式覆盖才生效，
+                # "# CONFIG_X is not set" 会被 fragment 解析忽略，两种都写上。
                 grep -vE '^CONFIG_UNUSED_KSYMS_WHITELIST=' "$FRAG" > "$FRAG.tmp" && mv "$FRAG.tmp" "$FRAG"
+                grep -vE '^# CONFIG_TRIM_UNUSED_KSYMS is not set$' "$FRAG" > "$FRAG.tmp" && mv "$FRAG.tmp" "$FRAG"
+                grep -vE '^CONFIG_TRIM_UNUSED_KSYMS=' "$FRAG" > "$FRAG.tmp" && mv "$FRAG.tmp" "$FRAG"
+                echo "CONFIG_TRIM_UNUSED_KSYMS=n" >> "$FRAG"
+                echo "# CONFIG_TRIM_UNUSED_KSYMS is not set" >> "$FRAG"
                 echo "=== KSU Fragment 内容 ==="
                 cat "$FRAG"
                 echo "========================="
