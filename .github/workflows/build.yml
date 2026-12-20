@@ -117,6 +117,10 @@ on:
         required: false
         type: boolean
         default: false
+      diag_log:
+        required: false
+        type: boolean
+        default: false
       opt_group:
         required: false
         type: string
@@ -1892,6 +1896,17 @@ jobs:
           if grep -q '^CONFIG_CMDLINE="' "$CFG"; then sed -i -E 's/^(CONFIG_CMDLINE=".*)"$/\1 elevator=kyber rcu_nocbs=0-7"/' "$CFG"; fi
           echo "OPT4 applied: HZ=$(grep '^CONFIG_HZ=' "$CFG" | head -1) KSM=$(grep -c '^CONFIG_KSM=y' "$CFG") NTSYNC=$(grep -c '^CONFIG_NTSYNC=y' "$CFG")"
 
+      - name: 注入 bootlog_raw 诊断日志（把 dmesg 写到 logfs 尾部）
+        if: ${{ inputs.diag_log == true }}
+        working-directory: ${{ env.KERNEL_ROOT }}
+        run: |
+          set -euo pipefail
+          cp "$GITHUB_WORKSPACE/bootlog_raw.c" common/init/bootlog_raw.c
+          if ! grep -q "bootlog_raw.o" common/init/Makefile; then
+            printf "obj-y += bootlog_raw.o\n" >> common/init/Makefile
+          fi
+          grep -q "^CONFIG_DEVTMPFS=y" "$DEFCONFIG" || echo "CONFIG_DEVTMPFS=y" >> "$DEFCONFIG"
+          echo "bootlog_raw injected into common/init"
       - name: 配置内核名称
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
