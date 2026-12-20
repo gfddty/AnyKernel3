@@ -1851,6 +1851,7 @@ jobs:
             DIAGALLLOG) SYMS="UBSAN UBSAN_TRAP UBSAN_SANITIZE_ALL UBSAN_BOUNDS UBSAN_ARRAY_BOUNDS UBSAN_LOCAL_BOUNDS KASAN KASAN_HW_TAGS DEBUG_LIST SCHED_DEBUG SCHEDSTATS SCHED_INFO INIT_ON_ALLOC_DEFAULT_ON INIT_STACK_ALL_ZERO KFENCE SHADOW_CALL_STACK PAGE_OWNER DEBUG_MEMORY_INIT BUG_ON_DATA_CORRUPTION RCU_TRACE IRQ_TIME_ACCOUNTING WQ_WATCHDOG SLUB_DEBUG DEBUG_KINFO DYNAMIC_DEBUG_CORE DEBUG_BUGVERBOSE DEBUG_MISC CPU_FREQ_STAT CPU_FREQ_TIMES TASK_IO_ACCOUNTING BLK_CGROUP_IOCOST SECURITY_SELINUX_AVC_STATS" ;;
             DIAGLOGONLY) SYMS="" ;;
             PERF) SYMS="" ;;
+            NONE) SYMS="" ;;
             *) echo "unknown opt_group: ${OPT_GROUP:-}"; exit 1 ;;
           esac
           for s in $SYMS; do
@@ -2114,6 +2115,13 @@ jobs:
                 FRAG="common/arch/arm64/configs/ksu.fragment"
                 diff "$DEFCONFIG.orig" "$DEFCONFIG" | grep '^>' | sed 's/^> //; s/^[[:space:]]*//' > "$FRAG" || true
                 cp "$DEFCONFIG.orig" "$DEFCONFIG"
+                # 强制关闭符号裁剪：fragment 只保留新增行，删除行不会进 fragment，
+                # 所以这里显式追加（Kconfig: UNUSED_KSYMS_WHITELIST depends on TRIM_UNUSED_KSYMS，
+                # 关掉裁剪后白名单会自动失效，无需再单独处理白名单）
+                if ! grep -qE '^# CONFIG_TRIM_UNUSED_KSYMS is not set$' "$FRAG"; then
+                  echo "# CONFIG_TRIM_UNUSED_KSYMS is not set" >> "$FRAG"
+                fi
+                grep -vE '^CONFIG_UNUSED_KSYMS_WHITELIST=' "$FRAG" > "$FRAG.tmp" && mv "$FRAG.tmp" "$FRAG"
                 echo "=== KSU Fragment 内容 ==="
                 cat "$FRAG"
                 echo "========================="
