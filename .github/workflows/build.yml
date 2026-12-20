@@ -1826,6 +1826,23 @@ jobs:
           CONFIG_KSU_SUSFS_SUS_MAP=y
           EOF
 
+      - name: 关闭 TRIM_UNUSED_KSYMS 符号裁剪（修无限重启根因）
+        if: ${{ inputs.kernel_version == '5.10' }}
+        working-directory: ${{ env.KERNEL_ROOT }}
+        run: |
+          set -euo pipefail
+          CFG="$DEFCONFIG"
+          echo "=== disable TRIM_UNUSED_KSYMS (keep all exported symbols for vendor modules) ==="
+          if grep -qE "^CONFIG_TRIM_UNUSED_KSYMS=" "$CFG"; then
+            sed -i -E "s/^CONFIG_TRIM_UNUSED_KSYMS=.*/# CONFIG_TRIM_UNUSED_KSYMS is not set/" "$CFG"
+          else
+            echo "# CONFIG_TRIM_UNUSED_KSYMS is not set" >> "$CFG"
+          fi
+          # the whitelist path must go away too, otherwise modpost still trims
+          sed -i -E "/^CONFIG_UNUSED_KSYMS_WHITELIST=/d" "$CFG" || true
+          # CONFIG_MODULE_SIG off + MODVERSIONS on: keep module vermagic/CRC checks as the stock kernel
+          if grep -qE "^CONFIG_UNUSED_KSYMS_WHITELIST" "$CFG"; then echo "WARN: whitelist still present"; fi
+          echo "TRIM_UNUSED_KSYMS now: $(grep -E '^CONFIG_TRIM_UNUSED_KSYMS=|^# CONFIG_TRIM_UNUSED_KSYMS is not set' "$CFG" | head -1)"
       - name: 应用 OPT2 调试配置分组（仅 5.10）
         if: ${{ inputs.kernel_version == '5.10' && inputs.opt_group != '' }}
         working-directory: ${{ env.KERNEL_ROOT }}
