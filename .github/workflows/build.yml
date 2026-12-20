@@ -1944,6 +1944,13 @@ jobs:
           off ZRAM; off ZSMALLOC; off ZRAM_WRITEBACK
           # 6) drop the extra boot params (original cmdline has none of these)
           if grep -q "^CONFIG_CMDLINE=" "$CFG"; then sed -i -E "s/^(CONFIG_CMDLINE=\".*)\"$/\1\"/" "$CFG"; sed -i -E "s/ elevator=kyber//; s/ rcu_nocbs=0-7//" "$CFG"; fi
+          # 8) no symbol trimming: keep every exported symbol so vendor .ko can load
+          if grep -qE "^CONFIG_TRIM_UNUSED_KSYMS=" "$CFG"; then
+            sed -i -E "s/^CONFIG_TRIM_UNUSED_KSYMS=.*/# CONFIG_TRIM_UNUSED_KSYMS is not set/" "$CFG"
+          else
+            echo "# CONFIG_TRIM_UNUSED_KSYMS is not set" >> "$CFG"
+          fi
+          sed -i -E "/^CONFIG_UNUSED_KSYMS_WHITELIST=/d" "$CFG" || true
           # 7) DAMON vaddr off (original): no extra daemon overhead
           off DAMON_VADDR
           echo "PERF applied: HZ=$(grep '^CONFIG_HZ=' "$CFG" | head -1) KSM=$(grep -c '^CONFIG_KSM=y' "$CFG") THP=$(grep '^CONFIG_TRANSPARENT_HUGEPAGE' "$CFG" | tr '\n' ' ') TCP=$(grep '^CONFIG_DEFAULT_TCP_CONG=' "$CFG" | head -1) ZRAM=$(grep -c '^CONFIG_ZRAM=y' "$CFG") CMDLINE=$(grep '^CONFIG_CMDLINE=' "$CFG" | head -1)"
