@@ -1857,6 +1857,32 @@ jobs:
           fi
           echo "OPT2 group $OPT_GROUP applied: $(grep -cE '^# CONFIG_.* is not set' "$DEFCONFIG") not-set lines"
 
+      - name: 应用 OPT4 兼容与优化配置（5.10）
+        if: ${{ inputs.kernel_version == '5.10' }}
+        working-directory: ${{ env.KERNEL_ROOT }}
+        run: |
+          set -euo pipefail
+          CFG="$DEFCONFIG"
+          echo "=== OPT4: compat + low-risk optimizations ==="
+          enable() { s="$1"; if grep -qE "^# CONFIG_${s} is not set$" "$CFG"; then sed -i -E "s/^# CONFIG_${s} is not set$/CONFIG_${s}=y/" "$CFG"; elif grep -qE "^CONFIG_${s}=" "$CFG"; then sed -i -E "s/^CONFIG_${s}=.*/CONFIG_${s}=y/" "$CFG"; else echo "CONFIG_${s}=y" >> "$CFG"; fi; }
+          disable() { s="$1"; if grep -qE "^CONFIG_${s}=" "$CFG"; then sed -i -E "s/^CONFIG_${s}=.*/# CONFIG_${s} is not set/" "$CFG"; elif ! grep -qE "^# CONFIG_${s} is not set$" "$CFG"; then echo "# CONFIG_${s} is not set" >> "$CFG"; fi; }
+          # 1) compatibility options requested (NTSYNC comes from droidspaces NTSync patch)
+          for s in SYSVIPC POSIX_MQUEUE IPC_NS PID_NS BPF_STREAM_PARSER STREAM_PARSER DEVTMPFS NTSYNC; do enable "$s"; done
+          # 2) low-risk config optimizations
+          enable NET_SCH_DEFAULT; enable DEFAULT_FQ; disable DEFAULT_CODEL; disable DEFAULT_FQ_CODEL; disable DEFAULT_SFQ; disable DEFAULT_PFIFO_FAST
+          if grep -q '^CONFIG_DEFAULT_NET_SCH=' "$CFG"; then sed -i 's/^CONFIG_DEFAULT_NET_SCH=.*/CONFIG_DEFAULT_NET_SCH="fq"/' "$CFG"; else echo 'CONFIG_DEFAULT_NET_SCH="fq"' >> "$CFG"; fi
+          enable HZ_300; disable HZ_250; if grep -q '^CONFIG_HZ=' "$CFG"; then sed -i 's/^CONFIG_HZ=.*/CONFIG_HZ=300/' "$CFG"; else echo 'CONFIG_HZ=300' >> "$CFG"; fi
+          enable KSM
+          enable TRANSPARENT_HUGEPAGE; enable TRANSPARENT_HUGEPAGE_ALWAYS; disable TRANSPARENT_HUGEPAGE_MADVISE
+          enable DAMON_VADDR
+          enable ZRAM_DEF_COMP_LZ4; disable ZRAM_DEF_COMP_LZ4KD; if grep -q '^CONFIG_ZRAM_DEF_COMP=' "$CFG"; then sed -i 's/^CONFIG_ZRAM_DEF_COMP=.*/CONFIG_ZRAM_DEF_COMP="lz4"/' "$CFG"; else echo 'CONFIG_ZRAM_DEF_COMP="lz4"' >> "$CFG"; fi
+          enable ZRAM_WRITEBACK
+          # 3) SUSFS debug log off
+          disable KSU_SUSFS_ENABLE_LOG
+          # 4) boot params: kyber IO scheduler + RCU callback offload (8 cores)
+          if grep -q '^CONFIG_CMDLINE="' "$CFG"; then sed -i -E 's/^(CONFIG_CMDLINE=".*)"$/\1 elevator=kyber rcu_nocbs=0-7"/' "$CFG"; fi
+          echo "OPT4 applied: HZ=$(grep '^CONFIG_HZ=' "$CFG" | head -1) KSM=$(grep -c '^CONFIG_KSM=y' "$CFG") NTSYNC=$(grep -c '^CONFIG_NTSYNC=y' "$CFG")"
+
       - name: 配置内核名称
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
