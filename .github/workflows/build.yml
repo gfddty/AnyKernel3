@@ -1905,6 +1905,30 @@ jobs:
           fi
           grep -q "^CONFIG_DEVTMPFS=y" "$DEFCONFIG" || echo "CONFIG_DEVTMPFS=y" >> "$DEFCONFIG"
           echo "bootlog_raw injected into common/init"
+      - name: 应用 PERF 对齐原版性能参数（仅 5.10）
+        if: ${{ inputs.opt_group == 'PERF' }}
+        working-directory: ${{ env.KERNEL_ROOT }}
+        run: |
+          set -euo pipefail
+          CFG="$DEFCONFIG"
+          echo "=== PERF: align performance knobs with the original phantom build ==="
+          on() { s="$1"; if grep -qE "^# CONFIG_${s} is not set$" "$CFG"; then sed -i -E "s/^# CONFIG_${s} is not set$/CONFIG_${s}=y/" "$CFG"; elif grep -qE "^CONFIG_${s}=" "$CFG"; then sed -i -E "s/^CONFIG_${s}=.*/CONFIG_${s}=y/" "$CFG"; else echo "CONFIG_${s}=y" >> "$CFG"; fi; }
+          off() { s="$1"; if grep -qE "^CONFIG_${s}=" "$CFG"; then sed -i -E "s/^CONFIG_${s}=.*/# CONFIG_${s} is not set/" "$CFG"; elif ! grep -qE "^# CONFIG_${s} is not set$" "$CFG"; then echo "# CONFIG_${s} is not set" >> "$CFG"; fi; }
+          # 1) HZ back to 250 (original): fewer timer wakeups than HZ300
+          off HZ_300; on HZ_250; if grep -q "^CONFIG_HZ=" "$CFG"; then sed -i "s/^CONFIG_HZ=.*/CONFIG_HZ=250/" "$CFG"; else echo "CONFIG_HZ=250" >> "$CFG"; fi
+          # 2) KSM off (original): KSM page scanning burns CPU and adds latency
+          off KSM
+          # 3) THP back to madvise (original): avoid page-table bloat and compaction stalls
+          off TRANSPARENT_HUGEPAGE_ALWAYS; on TRANSPARENT_HUGEPAGE_MADVISE
+          # 4) default TCP congestion back to bbr (original bbrv3 default is a new backport)
+          off DEFAULT_BBR3; on DEFAULT_BBR; if grep -q "^CONFIG_DEFAULT_TCP_CONG=" "$CFG"; then sed -i "s/^CONFIG_DEFAULT_TCP_CONG=.*/CONFIG_DEFAULT_TCP_CONG=\"bbr\"/" "$CFG"; else echo "CONFIG_DEFAULT_TCP_CONG=\"bbr\"" >> "$CFG"; fi
+          # 5) built-in zram off (original): let the vendor zram module load as before
+          off ZRAM; off ZSMALLOC; off ZRAM_WRITEBACK
+          # 6) drop the extra boot params (original cmdline has none of these)
+          if grep -q "^CONFIG_CMDLINE=" "$CFG"; then sed -i -E "s/^(CONFIG_CMDLINE=\".*)\"$/\1\"/" "$CFG"; sed -i -E "s/ elevator=kyber//; s/ rcu_nocbs=0-7//" "$CFG"; fi
+          # 7) DAMON vaddr off (original): no extra daemon overhead
+          off DAMON_VADDR
+          echo "PERF applied: HZ=$(grep '^CONFIG_HZ=' "$CFG" | head -1) KSM=$(grep -c '^CONFIG_KSM=y' "$CFG") THP=$(grep '^CONFIG_TRANSPARENT_HUGEPAGE' "$CFG" | tr '\n' ' ') TCP=$(grep '^CONFIG_DEFAULT_TCP_CONG=' "$CFG" | head -1) ZRAM=$(grep -c '^CONFIG_ZRAM=y' "$CFG") CMDLINE=$(grep '^CONFIG_CMDLINE=' "$CFG" | head -1)"
       - name: 配置内核名称
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
