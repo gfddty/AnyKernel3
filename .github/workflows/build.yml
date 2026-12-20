@@ -117,10 +117,6 @@ on:
         required: false
         type: boolean
         default: false
-      diag_log:
-        required: false
-        type: boolean
-        default: false
       opt_group:
         required: false
         type: string
@@ -1897,7 +1893,7 @@ jobs:
           echo "OPT4 applied: HZ=$(grep '^CONFIG_HZ=' "$CFG" | head -1) KSM=$(grep -c '^CONFIG_KSM=y' "$CFG") NTSYNC=$(grep -c '^CONFIG_NTSYNC=y' "$CFG")"
 
       - name: 注入 bootlog_raw 诊断日志（把 dmesg 写到 logfs 尾部）
-        if: ${{ inputs.diag_log == true }}
+        if: ${{ startsWith(inputs.opt_group, 'DIAG') }}
         working-directory: ${{ env.KERNEL_ROOT }}
         run: |
           set -euo pipefail
